@@ -1,9 +1,0 @@
-source/
-*.tar.gz
-*.tgz
-*.zip
-node_modules/
-__pycache__/
-.quality-deps/
-.font-deps/
-.openai/*.local.*

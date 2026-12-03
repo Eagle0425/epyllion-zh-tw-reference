@@ -1,4 +1,4 @@
-name: Publish Epyllion reference
+name: 發布龍族史詩 Epyllion加密網站
 
 on:
   push:
@@ -7,36 +7,52 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: github-pages
+  group: pages
   cancel-in-progress: false
 
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: 檢查發布內容
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -q 'globalThis.EPYLLION_LOCKED' site/locked-config.js
+          cmp site/index.html site/404.html
+          test -f site/_locked/manifest.bin
+          find site -type f -print | LC_ALL=C sort > "$RUNNER_TEMP/locked-files"
+          sed -E 's/^[[:xdigit:]]{64}  //' site.sha256 > "$RUNNER_TEMP/manifest-files"
+          diff -u "$RUNNER_TEMP/manifest-files" "$RUNNER_TEMP/locked-files"
+          while IFS= read -r file; do
+            case "$file" in
+              site/index.html|site/404.html|site/locked-config.js|site/unlock.js|site/unlock.css|site/protected-worker.js|site/protected-session.js|site/robots.txt|site/.nojekyll) ;;
+              site/_locked/*.bin)
+                [[ "$file" =~ ^site/_locked/(manifest|[a-f0-9]{48})\.bin$ ]]
+                [[ "$(head -c 4 "$file")" == EPL1 ]]
+                ;;
+              *) exit 1 ;;
+            esac
+          done < "$RUNNER_TEMP/locked-files"
+          sha256sum --strict --check --quiet site.sha256
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
   deploy:
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Check out source
-        uses: actions/checkout@v6
-      - name: Install quality-check dependencies
-        run: python -m pip install -r requirements-quality.txt
-      - name: Check source, terminology, provenance and generated data
-        run: python scripts/quality_check.py --report dist/translation-quality.json
-      - name: Test the quality gates
-        run: python -m unittest discover -s tests
-      - name: Validate content and downloads
-        run: node scripts/validate.mjs
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-      - name: Upload website
-        uses: actions/upload-pages-artifact@v4
-        with:
-          path: dist
-      - name: Deploy
-        id: deployment
+      - id: deployment
         uses: actions/deploy-pages@v4
