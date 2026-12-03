@@ -25,18 +25,20 @@
   }
 
   async function currentWorker() {
-    await sw.register(config.base + 'protected-worker.js', {
+    const workerURL = config.base + 'protected-worker.js?release=' + config.release;
+    await sw.register(workerURL, {
       scope: config.base, updateViaCache: 'none',
     });
     await sw.ready;
-    if (sw.controller) return sw.controller;
+    const expected = new URL(workerURL, location.href).href;
+    if (sw.controller?.scriptURL === expected) return sw.controller;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         sw.removeEventListener('controllerchange', changed);
         reject(new Error('worker did not take control'));
       }, timeout);
       function changed() {
-        if (!sw.controller) return;
+      if (sw.controller?.scriptURL !== expected) return;
         clearTimeout(timer);
         sw.removeEventListener('controllerchange', changed);
         resolve(sw.controller);

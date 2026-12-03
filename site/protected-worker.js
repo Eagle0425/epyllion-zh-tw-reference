@@ -1,5 +1,5 @@
 /* global importScripts, EPYLLION_LOCKED */
-importScripts('locked-config.js');
+importScripts('locked-config.js?release=' + encodeURIComponent(new URL(self.location.href).searchParams.get('release') || ''));
 const config = EPYLLION_LOCKED;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
